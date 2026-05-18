@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quiniela Mundial 2026 v2 — Tracker Dinámico</title>
+<title>Quiniela Mundial 2026 v3 — Sync en la Nube</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&display=swap" rel="stylesheet">
@@ -46,7 +46,7 @@ header {
 }
 
 header::before {
-  content: "FIFA WORLD CUP · USA · MEXICO · CANADA · v2 DYNAMIC TRACKER";
+  content: "FIFA WORLD CUP · USA · MEXICO · CANADA · v3 CLOUD SYNC";
   display: block;
   font-size: 10px;
   letter-spacing: 0.4em;
@@ -583,6 +583,118 @@ footer {
   text-align: center;
 }
 
+/* ============ AUTH BAR ============ */
+.auth-bar {
+  max-width: 1400px;
+  margin: 0 auto 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.auth-bar.connected {
+  border-left: 3px solid var(--good);
+}
+.auth-bar.disconnected {
+  border-left: 3px solid var(--warn);
+}
+.auth-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.auth-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.auth-bar.connected .auth-dot {
+  background: var(--good);
+  box-shadow: 0 0 6px var(--good);
+}
+.auth-bar.syncing .auth-dot {
+  background: var(--accent-2);
+  animation: pulse 1s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.auth-user {
+  color: var(--ink);
+  font-weight: 500;
+}
+.auth-meta {
+  font-size: 10px;
+  color: var(--ink-dim);
+  letter-spacing: 0.05em;
+}
+.btn-google {
+  background: var(--ink);
+  color: var(--bg);
+  border: none;
+  padding: 8px 16px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+.btn-google:hover {
+  background: var(--accent);
+  transform: translateY(-1px);
+}
+.btn-google::before {
+  content: "G";
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  background: linear-gradient(135deg, #4285F4, #34A853, #FBBC05, #EA4335);
+  color: white;
+  border-radius: 50%;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+.btn-logout {
+  background: transparent;
+  color: var(--ink-dim);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.btn-logout:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Sync indicator on tabs bar */
+.sync-indicator {
+  font-size: 10px;
+  color: var(--ink-dim);
+  letter-spacing: 0.08em;
+}
+.sync-indicator.active {
+  color: var(--accent-2);
+}
+
 @media (max-width: 700px) {
   body { padding: 14px 8px 40px; }
   .match-row {
@@ -601,9 +713,23 @@ footer {
 <body>
 
 <header>
-  <h1>QUINIELA <span class="accent">MUNDIAL 2026</span> <span style="font-size:0.4em;color:var(--accent-2);">v2</span></h1>
-  <p class="subtitle">Tracker dinámico: el modelo recalcula la tabla de cada grupo conforme registras los resultados reales. Tres pestañas: análisis por grupos, calendario con captura de resultados, y bracket de eliminación directa.</p>
+  <h1>QUINIELA <span class="accent">MUNDIAL 2026</span> <span style="font-size:0.4em;color:var(--accent-2);">v3 ☁</span></h1>
+  <p class="subtitle">Tracker dinámico con sincronización en la nube. Tus resultados se guardan en Firebase y te siguen entre cualquier dispositivo. Login con Google requerido para sync — también funciona offline con respaldo local automático.</p>
 </header>
+
+<!-- AUTH BAR -->
+<div class="auth-bar disconnected" id="authBar">
+  <div class="auth-status">
+    <span class="auth-dot"></span>
+    <div>
+      <div class="auth-user" id="authUserLabel">No conectado</div>
+      <div class="auth-meta" id="authMetaLabel">Inicia sesión para sincronizar entre dispositivos</div>
+    </div>
+  </div>
+  <div id="authActions">
+    <button class="btn-google" id="btnGoogleLogin">Iniciar sesión con Google</button>
+  </div>
+</div>
 
 <!-- TABS -->
 <nav class="tabs">
@@ -686,8 +812,8 @@ footer {
   © 2026 · Modelo de elaboración propia v2 · Datos: FIFA Ranking, Opta, Transfermarkt, World Football Elo · Última actualización: 16 mayo 2026
 </footer>
 
-<script>
-// ============ DATA: 12 GRUPOS — v2 con DT factor ============
+<script type="module">
+// ============ DATA: 12 GRUPOS — v3 con DT factor + Cloud Sync ============
 const groups = [
   { letter:'A', label:'COMPETITIVO', labelClass:'competitive', teams:[
     { id:'MEX', flag:'🇲🇽', name:'México',         conf:'CONCACAF·🏠', rank:15, elo:0.78, coh:0.65, form:0.70, val:0.45, dt:0.65, sede:1.00 },
@@ -863,20 +989,228 @@ groups.forEach(g => g.teams.forEach(t => { teamById[t.id] = { ...t, group: g.let
 // ============ STATE ============
 let results = {};
 let currentFilter = 'all';
+let currentUser = null;
+let firebaseReady = false;
+let saveDebounceTimer = null;
+let pendingSave = false;
 
-function loadResults() {
+// ============ FIREBASE SETUP ============
+const firebaseConfig = {
+  apiKey: "AIzaSyCb_Z-xkDRajmZ0YDVJ0IZ4WDH-05Q_9Dw",
+  authDomain: "quiniela2026-b7843.firebaseapp.com",
+  projectId: "quiniela2026-b7843",
+  storageBucket: "quiniela2026-b7843.firebasestorage.app",
+  messagingSenderId: "501937586867",
+  appId: "1:501937586867:web:23166d628f30887063a6c6"
+};
+
+let fbApp, fbAuth, fbDb;
+
+async function initFirebase() {
   try {
-    const saved = JSON.parse(window.name || '{}');
+    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js');
+    const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } 
+      = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js');
+    const { getFirestore, doc, setDoc, getDoc, onSnapshot, serverTimestamp }
+      = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js');
+    
+    fbApp = initializeApp(firebaseConfig);
+    fbAuth = getAuth(fbApp);
+    fbDb = getFirestore(fbApp);
+    
+    // Store references for global use
+    window._fb = {
+      GoogleAuthProvider, signInWithPopup, signOut,
+      doc, setDoc, getDoc, onSnapshot, serverTimestamp
+    };
+    
+    firebaseReady = true;
+    
+    // Setup login button
+    document.getElementById('btnGoogleLogin').addEventListener('click', async () => {
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(fbAuth, provider);
+      } catch (err) {
+        if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+          alert('Error al iniciar sesión: ' + err.message);
+        }
+      }
+    });
+    
+    // Listen for auth state
+    onAuthStateChanged(fbAuth, async (user) => {
+      currentUser = user;
+      if (user) {
+        updateAuthUI(user);
+        await loadFromCloud(user.uid);
+        listenToCloud(user.uid);
+      } else {
+        updateAuthUI(null);
+        loadFromLocal();
+      }
+    });
+    
+  } catch (err) {
+    console.error('Firebase init failed:', err);
+    document.getElementById('authMetaLabel').textContent = 'Modo offline (Firebase no disponible) — usando guardado local';
+    loadFromLocal();
+  }
+}
+
+let unsubscribeCloud = null;
+function listenToCloud(uid) {
+  if (unsubscribeCloud) unsubscribeCloud();
+  const ref = window._fb.doc(fbDb, 'users', uid);
+  unsubscribeCloud = window._fb.onSnapshot(ref, (snap) => {
+    if (snap.exists() && !pendingSave) {
+      const data = snap.data();
+      if (data.results) {
+        results = data.results;
+        renderGroups();
+        if (document.getElementById('tab-calendar').classList.contains('active')) renderCalendar();
+        if (document.getElementById('tab-bracket').classList.contains('active')) renderBracket();
+        updateStatus();
+      }
+    }
+  });
+}
+
+async function loadFromCloud(uid) {
+  setSyncState('syncing', 'Cargando desde la nube...');
+  try {
+    const ref = window._fb.doc(fbDb, 'users', uid);
+    const snap = await window._fb.getDoc(ref);
+    if (snap.exists() && snap.data().results) {
+      results = snap.data().results;
+    } else {
+      // Migrate local data on first cloud login
+      loadFromLocal(true);
+      if (Object.keys(results).length > 0) {
+        await saveToCloud();
+      }
+    }
+    setSyncState('connected', `Sincronizado · ${currentUser.email}`);
+    renderGroups();
+    renderCalendar();
+    renderBracket();
+    updateStatus();
+  } catch (err) {
+    console.error('Cloud load error:', err);
+    setSyncState('disconnected', 'Error al cargar — usando local');
+    loadFromLocal();
+  }
+}
+
+async function saveToCloud() {
+  if (!currentUser || !firebaseReady) return;
+  pendingSave = true;
+  setSyncState('syncing', 'Guardando...');
+  try {
+    const ref = window._fb.doc(fbDb, 'users', currentUser.uid);
+    await window._fb.setDoc(ref, {
+      results: results,
+      lastUpdated: window._fb.serverTimestamp(),
+      email: currentUser.email,
+      displayName: currentUser.displayName || ''
+    }, { merge: true });
+    setSyncState('connected', `Sincronizado · ${currentUser.email}`);
+  } catch (err) {
+    console.error('Cloud save error:', err);
+    setSyncState('disconnected', 'Error al guardar — guardado local OK');
+  } finally {
+    setTimeout(() => { pendingSave = false; }, 300);
+  }
+}
+
+function loadFromLocal(silent = false) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('quiniela2026') || window.name || '{}');
     if (saved && typeof saved === 'object') results = saved;
   } catch(e) { results = {}; }
+  if (!silent) {
+    renderGroups();
+    if (document.getElementById('tab-calendar').classList.contains('active')) renderCalendar();
+    if (document.getElementById('tab-bracket').classList.contains('active')) renderBracket();
+  }
   updateStatus();
 }
+
+function saveToLocal() {
+  try {
+    localStorage.setItem('quiniela2026', JSON.stringify(results));
+    window.name = JSON.stringify(results);
+  } catch(e) { window.name = JSON.stringify(results); }
+}
+
+// Public save function — local always, cloud if logged in (debounced)
 function saveResults() {
-  window.name = JSON.stringify(results);
+  saveToLocal();
   updateStatus();
+  if (currentUser && firebaseReady) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = setTimeout(saveToCloud, 600);
+  }
 }
+
+function loadResults() {
+  // Kept for backward compatibility — Firebase will override if user logs in
+  loadFromLocal();
+}
+
+function setSyncState(state, message) {
+  const bar = document.getElementById('authBar');
+  bar.classList.remove('connected', 'disconnected', 'syncing');
+  bar.classList.add(state);
+  if (state === 'connected') {
+    document.getElementById('authMetaLabel').textContent = message;
+  } else if (state === 'syncing') {
+    document.getElementById('authMetaLabel').textContent = message;
+  }
+}
+
+function updateAuthUI(user) {
+  const bar = document.getElementById('authBar');
+  const userLabel = document.getElementById('authUserLabel');
+  const metaLabel = document.getElementById('authMetaLabel');
+  const actions = document.getElementById('authActions');
+  
+  if (user) {
+    bar.classList.remove('disconnected');
+    bar.classList.add('connected');
+    userLabel.textContent = user.displayName || user.email;
+    metaLabel.textContent = `Sincronizando con ${user.email}`;
+    actions.innerHTML = `<button class="btn-logout" id="btnLogout">Cerrar sesión</button>`;
+    document.getElementById('btnLogout').addEventListener('click', async () => {
+      if (confirm('¿Cerrar sesión? Tus datos en la nube se conservan, pero ya no se sincronizarán hasta que vuelvas a entrar.')) {
+        if (unsubscribeCloud) unsubscribeCloud();
+        await window._fb.signOut(fbAuth);
+      }
+    });
+  } else {
+    bar.classList.remove('connected');
+    bar.classList.add('disconnected');
+    userLabel.textContent = 'No conectado';
+    metaLabel.textContent = 'Inicia sesión para sincronizar entre dispositivos';
+    actions.innerHTML = `<button class="btn-google" id="btnGoogleLogin">Iniciar sesión con Google</button>`;
+    document.getElementById('btnGoogleLogin').addEventListener('click', async () => {
+      try {
+        const provider = new window._fb.GoogleAuthProvider();
+        await window._fb.signInWithPopup(fbAuth, provider);
+      } catch (err) {
+        if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+          alert('Error al iniciar sesión: ' + err.message);
+        }
+      }
+    });
+  }
+}
+
 function updateStatus() {
-  const count = Object.keys(results).length;
+  const count = Object.keys(results).filter(k => {
+    const r = results[k];
+    return r && r.s1 !== '' && r.s1 !== undefined && r.s2 !== '' && r.s2 !== undefined;
+  }).length;
   const status = document.getElementById('status');
   if (count === 0) {
     status.textContent = 'Modo predicción';
@@ -1302,6 +1636,14 @@ loadResults();
 renderGroups();
 renderCalendar();
 renderBracket();
+
+// Expose functions to window for inline onclick handlers (module scope)
+window.exportData = exportData;
+window.importData = importData;
+window.resetData = resetData;
+
+// Initialize Firebase (loads SDK dynamically, sets up auth listener)
+initFirebase();
 </script>
 
 </body>
