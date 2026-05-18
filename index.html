@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quiniela Mundial 2026 v3 — Sync en la Nube</title>
+<title>Quiniela Mundial 2026 v3.1 — Sugerencias de Marcador</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&display=swap" rel="stylesheet">
@@ -46,7 +46,7 @@ header {
 }
 
 header::before {
-  content: "FIFA WORLD CUP · USA · MEXICO · CANADA · v3 CLOUD SYNC";
+  content: "FIFA WORLD CUP · USA · MEXICO · CANADA · v3.1 SUGGESTIONS";
   display: block;
   font-size: 10px;
   letter-spacing: 0.4em;
@@ -451,6 +451,63 @@ h1 .accent { color: var(--accent); }
 .actual-result.hit { color: var(--good); }
 .actual-result.miss { color: var(--danger); }
 
+/* SUGGESTION BLOCK (v3.1) */
+.match-suggestion {
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: linear-gradient(90deg, rgba(212,175,55,0.08), transparent);
+  border-left: 2px solid var(--accent);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10px;
+}
+.sugg-label {
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  font-size: 9px;
+  font-weight: 600;
+}
+.sugg-score {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 16px;
+  color: var(--ink);
+  letter-spacing: 0.05em;
+}
+.sugg-conf {
+  font-size: 9px;
+  color: var(--ink-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sugg-conf.high { color: var(--good); }
+.sugg-conf.med  { color: var(--warn); }
+.sugg-conf.low  { color: var(--danger); }
+.sugg-apply-btn {
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+.sugg-apply-btn:hover {
+  background: var(--ink);
+  transform: translateY(-1px);
+}
+.sugg-apply-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* ============ BRACKET ============ */
 .bracket-section {
   max-width: 1600px;
@@ -713,8 +770,8 @@ footer {
 <body>
 
 <header>
-  <h1>QUINIELA <span class="accent">MUNDIAL 2026</span> <span style="font-size:0.4em;color:var(--accent-2);">v3 ☁</span></h1>
-  <p class="subtitle">Tracker dinámico con sincronización en la nube. Tus resultados se guardan en Firebase y te siguen entre cualquier dispositivo. Login con Google requerido para sync — también funciona offline con respaldo local automático.</p>
+  <h1>QUINIELA <span class="accent">MUNDIAL 2026</span> <span style="font-size:0.4em;color:var(--accent-2);">v3.1 ☁ ★</span></h1>
+  <p class="subtitle">Tracker dinámico con sincronización en la nube + sugerencias de marcador. Cada partido pendiente muestra un marcador sugerido basado en las probabilidades del modelo. Un click para aplicar la sugerencia, o ingresa el tuyo.</p>
 </header>
 
 <!-- AUTH BAR -->
@@ -740,8 +797,9 @@ footer {
 </nav>
 
 <div class="control-bar">
-  <button class="btn" onclick="exportData()">⬇ Exportar resultados (JSON)</button>
-  <button class="btn" onclick="document.getElementById('importFile').click()">⬆ Importar resultados</button>
+  <button class="btn" style="border-color:var(--accent);color:var(--accent);" onclick="applyAllSuggestions()">★ Llenar quiniela con sugerencias</button>
+  <button class="btn" onclick="exportData()">⬇ Exportar (JSON)</button>
+  <button class="btn" onclick="document.getElementById('importFile').click()">⬆ Importar</button>
   <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
   <button class="btn danger" onclick="resetData()">↺ Reiniciar todo</button>
   <span class="status-pill" id="status">Modo predicción</span>
@@ -1236,6 +1294,65 @@ function calcMatchProb(a, b) {
   };
 }
 
+// SUGGESTION ENGINE (v3.1)
+// Translates probabilities into a concrete suggested scoreline
+// based on heuristics derived from World Cup historical data.
+function suggestScore(a, b) {
+  const prob = calcMatchProb(a, b);
+  const sA = calcScore(a), sB = calcScore(b);
+  const totalQuality = (sA + sB) / 2;  // 0-1, higher = better teams = more goals
+  
+  // Determine outcome
+  let outcome;
+  if (prob.winA > prob.draw && prob.winA > prob.winB) outcome = 'A';
+  else if (prob.winB > prob.draw && prob.winB > prob.winA) outcome = 'B';
+  else outcome = 'X';
+  
+  // Gap between winner and loser (in percentage points)
+  const gap = Math.abs(prob.winA - prob.winB) * 100;
+  // Winner's probability dominance over draw
+  const winnerProb = Math.max(prob.winA, prob.winB) * 100;
+  
+  let s1, s2, confidence;
+  
+  if (outcome === 'X') {
+    // Draw: most common is 1-1, then 0-0, then 2-2
+    if (totalQuality > 0.65) { s1 = 1; s2 = 1; }      // good teams: 1-1
+    else if (totalQuality < 0.4) { s1 = 0; s2 = 0; }  // weak: 0-0
+    else { s1 = 1; s2 = 1; }                          // default 1-1
+    confidence = 'low';
+  } else {
+    // Winner determined — calibrated to actual probability distributions
+    let winnerGoals, loserGoals;
+    if (gap > 25 || winnerProb > 55) {
+      // Huge favorite: blowout territory
+      winnerGoals = totalQuality > 0.7 ? 3 : 2;
+      loserGoals = 0;
+      confidence = 'high';
+    } else if (gap > 15 || winnerProb > 48) {
+      // Clear favorite: standard win 2-0 or 2-1
+      winnerGoals = 2;
+      loserGoals = totalQuality > 0.6 ? 1 : 0;
+      confidence = 'high';
+    } else if (gap > 7) {
+      // Mild favorite: 2-1 if quality, else 1-0
+      if (totalQuality > 0.65) { winnerGoals = 2; loserGoals = 1; }
+      else { winnerGoals = 1; loserGoals = 0; }
+      confidence = 'med';
+    } else {
+      // Coin flip: tight 1-0
+      winnerGoals = 1;
+      loserGoals = 0;
+      confidence = 'low';
+    }
+    
+    if (outcome === 'A') { s1 = winnerGoals; s2 = loserGoals; }
+    else { s1 = loserGoals; s2 = winnerGoals; }
+  }
+  
+  return { s1, s2, confidence, outcome, gap: Math.round(gap) };
+}
+
 // Get group standings — uses real results if available, predictions for pending
 function getGroupStandings(letter) {
   const group = groups.find(g => g.letter === letter);
@@ -1434,6 +1551,20 @@ function renderCalendar() {
       }, 300);
     });
   });
+  
+  // Apply-suggestion buttons (v3.1)
+  section.querySelectorAll('.sugg-apply-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = e.target.dataset.matchid;
+      const s1 = e.target.dataset.s1;
+      const s2 = e.target.dataset.s2;
+      results[id] = { s1: String(s1), s2: String(s2) };
+      saveResults();
+      renderGroups();
+      renderCalendar();
+      renderBracket();
+    });
+  });
 }
 
 function renderMatchCard(m) {
@@ -1451,6 +1582,21 @@ function renderMatchCard(m) {
     const hit = actualWinner === predicted;
     resultBadge = `<div class="actual-result ${hit ? 'hit' : 'miss'}">
       ${hit ? '✓ Predicción acertada' : '✗ Sorpresa: el modelo predijo ' + (predicted === '1' ? t1.name : predicted === '2' ? t2.name : 'empate')}
+    </div>`;
+  }
+  
+  // Generate suggestion block — only for pending matches
+  let suggestionBlock = '';
+  if (!isPlayed) {
+    const sugg = suggestScore(t1, t2);
+    const confLabel = sugg.confidence === 'high' ? 'CONFIANZA ALTA' 
+                    : sugg.confidence === 'med' ? 'CONFIANZA MEDIA' 
+                    : 'COIN FLIP · CONFIANZA BAJA';
+    suggestionBlock = `<div class="match-suggestion">
+      <span class="sugg-label">★ SUGERENCIA QUINIELA</span>
+      <span class="sugg-score">${t1.flag} ${sugg.s1} : ${sugg.s2} ${t2.flag}</span>
+      <span class="sugg-conf ${sugg.confidence}">${confLabel}</span>
+      <button class="sugg-apply-btn" data-matchid="${m.id}" data-s1="${sugg.s1}" data-s2="${sugg.s2}">APLICAR</button>
     </div>`;
   }
   
@@ -1486,6 +1632,7 @@ function renderMatchCard(m) {
       <span class="pred-pill draw">X <span class="pct">${Math.round(prob.draw*100)}%</span></span>
       <span class="pred-pill win-2">${t2.flag} <span class="pct">${Math.round(prob.winB*100)}%</span></span>
     </div>
+    ${suggestionBlock}
     ${resultBadge}
   </div>`;
 }
@@ -1631,6 +1778,34 @@ function resetData() {
   }
 }
 
+// v3.1 — Apply all suggestions to pending matches
+function applyAllSuggestions() {
+  const pendingCount = matches.filter(m => {
+    const r = results[m.id];
+    return !r || r.s1 === '' || r.s1 === undefined;
+  }).length;
+  
+  if (pendingCount === 0) {
+    alert('No hay partidos pendientes. Si quieres rellenarlos todos, primero reinicia los resultados.');
+    return;
+  }
+  
+  if (!confirm(`Se rellenarán ${pendingCount} partidos pendientes con la sugerencia del modelo.\n\nLos partidos que ya tienes registrados NO se sobrescriben.\n\n¿Continuar?`)) return;
+  
+  matches.forEach(m => {
+    const r = results[m.id];
+    if (r && r.s1 !== '' && r.s1 !== undefined) return; // skip already filled
+    const t1 = teamById[m.t1], t2 = teamById[m.t2];
+    const sugg = suggestScore(t1, t2);
+    results[m.id] = { s1: String(sugg.s1), s2: String(sugg.s2) };
+  });
+  
+  saveResults();
+  renderGroups();
+  renderCalendar();
+  renderBracket();
+}
+
 // ============ INIT ============
 loadResults();
 renderGroups();
@@ -1641,6 +1816,7 @@ renderBracket();
 window.exportData = exportData;
 window.importData = importData;
 window.resetData = resetData;
+window.applyAllSuggestions = applyAllSuggestions;
 
 // Initialize Firebase (loads SDK dynamically, sets up auth listener)
 initFirebase();
